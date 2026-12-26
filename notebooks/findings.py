@@ -46,8 +46,7 @@ print(f"{len(df):,} sales, {df['month'].min():%b %Y} to {df['month'].max():%b %Y
 # The index below is the month effect from a regression of log price on flat
 # and location characteristics, so it tracks the price of a like-for-like flat
 # rather than whatever mix happened to sell that month. A model with no notion
-# of time (as in the original project) is wrong by this much, in different
-# directions in different years.
+# of time (as in the original project) is wrong by this much.
 
 # %%
 figures.price_index(df);
@@ -70,21 +69,19 @@ figures.accuracy(metrics);
 
 # %% [markdown]
 # The Valuer is a gradient-boosted model of each flat's value relative to the
-# market, multiplied by the market index. Because the index stops at the
-# training cut-off, estimates drift low in a rising market. Refreshing only
-# the index each month stops the drift without retraining the trees, which is
-# the main argument for feeding the model current data.
-
-# %%
-figures.horizon(pd.read_parquet(config.REPORTS / "backtest_predictions.parquet"));
+# market, multiplied by the market index. The index stops at the training
+# cut-off, so in principle estimates go stale as the market moves. Over these
+# four test periods (2025 and 2026) prices were nearly flat, and refreshing the
+# index each month made no measurable difference. It would matter in a period
+# like 2020 to 2024, when prices rose about 60%.
 
 # %%
 i = metrics["interval_80"]
 print(f"80% range: estimate x {np.exp(i['low']):.3f} "
       f"to x {np.exp(i['high']):.3f}; "
       f"covered {i['coverage_on_last_fold']:.0%} of sales in the fold it was not set on")
-print(f"For comparison with the original Kaggle-style score (random split): "
-      f"RMSE ${metrics['random_split']['valuer']['rmse']:,.0f} against roughly $53,000 before")
+print(f"Random-split RMSE, the original project's yardstick: ${metrics['random_split']['valuer']['rmse']:,.0f}. "
+      f"The original scored about $53,000, on 2012 to 2021 data when prices were roughly a third lower.")
 
 # %% [markdown]
 # ## 3. The school premium
@@ -110,7 +107,7 @@ display(pd.DataFrame(rows).rename(columns={
 # %% [markdown]
 # **Reading the table.** Comparing flats just inside and just outside the line
 # of the same school, the estimated premium is close to zero at every window
-# width, and the intervals rule out a premium above about 3%. The placebo lines
+# width, and the intervals rule out a premium above about 2.5%. The placebo lines
 # behave the same way, as they should. The all-sales hedonic estimate is also
 # near zero for "within 1 km"; its small positive effect for "1-2 km" is more
 # likely unmeasured neighbourhood quality than school access, since priority
@@ -119,7 +116,9 @@ display(pd.DataFrame(rows).rename(columns={
 # **What this does not show.**
 #
 # - Popularity is a single 2021 snapshot of total applications, not Phase 2C
-#   balloting by distance band, and it is applied to sales back to 2012.
+#   balloting by distance band, and it is applied to sales from 2012 to 2026.
+# - Blocks first sold after 2021 have no coordinates here and are left out
+#   (about 18% of recent sales).
 # - Distances run from the block to the school's map point. MOE measures from
 #   the school boundary, which blurs the line by a few tens of metres and
 #   pulls any true jump towards zero.

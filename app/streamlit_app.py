@@ -52,7 +52,7 @@ st.title("HDB resale valuer for families")
 st.caption(
     f"Estimates what a flat would sell for, and shows which primary schools it has P1 distance priority for. "
     f"Trained on {valuer.n_train_:,} resale transactions from {valuer.trained_from_:%B %Y} to {as_of:%B %Y}; "
-    f"**estimates are at {as_of:%B %Y} market levels**, not today's."
+    f"**estimates are at {as_of:%B %Y} market levels**."
 )
 
 # ---------------------------------------------------------------- inputs

@@ -76,7 +76,7 @@ def sample():
 @needs_data
 def test_every_transaction_has_a_block_and_valid_features(sample):
     assert sample[[c for c in config.FEATURES if c != "mall_dist"]].notna().all().all()
-    assert sample["remaining_lease"].between(40, 99).all()
+    assert sample["remaining_lease"].between(30, 99).all()
 
 
 @needs_data

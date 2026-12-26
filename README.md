@@ -9,33 +9,34 @@ The original notebooks, slides and Kaggle submission are kept in [`legacy/`](leg
 
 ## Findings
 
+Based on 305,910 resale transactions from March 2012 to December 2026.
+
 **1. Flats just inside the 1 km line of a popular school do not sell for more.**
 Singapore citizens living within 1 km of an oversubscribed primary school get priority at P1 registration.
-Comparing 43,079 sales within 300 m either side of that line, around the same school, flats inside sold for
-−1.0% (95% interval −3.2% to +1.4%). The result holds for narrower and wider windows and for the top 10% of
-schools only, and fake lines at 700 m and 1,300 m look the same. A premium above about 3% is ruled out;
+Comparing 78,313 sales within 300 m either side of that line, around the same school, flats inside sold for
+−0.9% (95% interval −3.0% to +1.4%). The result holds for narrower and wider windows and for the top 10% of
+schools only, and fake lines at 700 m and 1,300 m look the same. A premium above about 2.5% is ruled out;
 a small one is not.
 
 ![Price against distance to the nearest popular school](reports/figures/school_boundary.png)
 
-**2. A flat can be valued to within about 4% from public information.**
-Scored on the six months after each of four training cut-offs (43,257 sales the model had not seen):
+**2. A flat can be valued to within about 3% from public information.**
+Scored on the six months after each of four training cut-offs (41,769 sales in 2025 and 2026 that the
+model had not seen):
 
 | Method | Typical error | Mean abs. error | Within 10% of sale price |
 |---|---|---|---|
-| Town median per sqm, by hand | 9.7% | $62,045 | 51% |
-| Hedonic regression | 6.7% | $38,161 | 68% |
-| **Valuer** (this project) | **3.7%** | **$21,163** | **90%** |
-| Valuer, market index refreshed monthly | 3.6% | $20,508 | 91% |
+| Town median per sqm, by hand | 7.6% | $73,484 | 61% |
+| Hedonic regression | 5.3% | $42,364 | 78% |
+| **Valuer** (this project) | **3.1%** | **$25,536** | **94%** |
 
-On a random split, for comparison with the original project's Kaggle score of about $53,000 RMSE,
-the Valuer scores $23,818.
+The 80% range shown in the app covered 77% of sales in the test period it was not calibrated on.
+On a random split, the original project's yardstick, the Valuer's RMSE is $26,768. The original scored
+about $53,000 on 2012 to 2021 data, when prices were roughly a third lower.
 
 **3. The market level matters more than any single feature.**
-Like-for-like prices fell 12% from 2013 to 2019 and then recovered. A model that ignores the sale date,
-as the original did, is wrong by tens of thousands of dollars in opposite directions in different years.
-A model whose market index is frozen at its training cut-off under-values by about 2% within six months
-in a rising market.
+Like-for-like prices fell 12% from 2013 to 2018 and then rose 60%. A model that ignores the sale date,
+as the original did, cannot be right across that range.
 
 ![Quality-adjusted price index](reports/figures/price_index.png)
 
@@ -43,24 +44,32 @@ Full tables and method notes are in [`notebooks/findings.ipynb`](notebooks/findi
 
 ## Limits
 
-- **The data ends in April 2021.** Estimates are at April 2021 price levels, not today's.
+- **Blocks first sold after 2021 are missing.** Coordinates and amenity distances come from a 2021
+  extract, so 680 newer blocks (18% of sales in the last 12 months) are excluded from training and
+  cannot be valued in the app. Geocoding them needs a OneMap account token.
+- Block surroundings (MRT, malls, hawker centres) are as of 2021. Stations opened since are not reflected.
 - School popularity is one 2021 snapshot of total applications per vacancy. It is not Phase 2C balloting
-  by distance band, and it is applied to sales back to 2012.
+  by distance band, and it is applied to sales from 2012 to 2026.
 - Distances are straight-line from block to school map point. MOE measures from the school boundary,
   which blurs the 1 km line and pulls any true premium towards zero.
 - The 177 schools are those that are the nearest primary school to at least one HDB block. Several
   sought-after schools in private-housing areas are missing, and five schools that closed or merged
   before 2021 have no demand figure.
 - The model cannot see renovation, facing or view.
-- The second raw file was issued as a Kaggle test set with the price column removed, but it still
-  contains price per square foot, so its 16,737 rows are used as ordinary transactions.
+- The test periods (2025 and 2026) were a flat market. Refreshing the market index monthly made no
+  difference there; in a fast-moving market an index frozen at the training cut-off would go stale.
+- Sales before 2017 come from a sample of the register (the General Assembly extract). Its second file
+  was issued as a Kaggle test set without prices but still contains price per square foot, so its rows
+  are used as ordinary transactions.
 
 ## How it works
 
 ```
-data/raw/            two transaction extracts (2012-03 to 2021-04) and the 2021 P1 ballot figures
+data/raw/            General Assembly extract (2012-03 to 2021-04, with coordinates), the data.gov.sg
+                     resale register (2017-01 onwards) and the 2021 P1 ballot figures
 src/hdb_resale/
-  ingest.py          raw CSVs -> transactions, blocks, schools
+  fetch.py           downloads the current resale register from data.gov.sg
+  ingest.py          raw files -> transactions, blocks, schools
   schools.py         exact school-name matching; schools within 1 km and 2 km of each block
   features.py        joins block attributes; remaining lease at the date of sale
   model.py           HedonicIndex (market level by month) and Valuer (boosted trees on value relative to market)
@@ -84,7 +93,15 @@ pip install -e ".[dev]"
 ```
 
 ```bash
-make train      # build tables, evaluate, analyse the premium, save the model (about 2 minutes)
+make fetch      # optional: pull the latest resale register from data.gov.sg
+```
+
+```bash
+make train      # build tables, evaluate, analyse the premium, save the model (about 3 minutes)
+```
+
+```bash
+make figures notebook
 ```
 
 ```bash
@@ -102,8 +119,9 @@ Dependencies are pinned because the saved model is only guaranteed to load on th
 
 | Original | Now |
 |---|---|
+| Data ended April 2021 | Live register from data.gov.sg, refreshed with one command |
 | Sale date dropped from the model | Market index by month, applied at valuation time |
-| Ridge regression, R² 0.86, RMSE about $53,000 | Index × boosted trees, RMSE about $24,000 on the same kind of split |
+| Ridge regression, typical error about 7.5% | Index × boosted trees, typical error about 3% |
 | Scored on a random split only | Scored on the six months after each training cut-off |
 | School "tier" of the single nearest school, fuzzy name matching | Schools within the 1 km and 2 km priority bands, exact matching that fails loudly |
 | School effect assumed | School effect tested, and found to be near zero |
@@ -113,5 +131,6 @@ Dependencies are pinned because the saved model is only guaranteed to load on th
 
 ## Credits
 
-Original project by the General Assembly DSI project team. Transaction data: HDB resale records as
-packaged by General Assembly. P1 registration figures: Ministry of Education, 2021 exercise.
+Original project by the General Assembly DSI project team. Transaction data: HDB resale register from
+data.gov.sg (Singapore Open Data Licence), and the General Assembly extract for earlier years and
+locations. P1 registration figures: Ministry of Education, 2021 exercise.

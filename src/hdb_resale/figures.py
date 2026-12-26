@@ -41,23 +41,24 @@ def price_index(df: pd.DataFrame):
     low, peak = idx.idxmin(), idx[:idx.idxmin()].idxmax()
     for when, label, offset, ha in ((idx.index[-1], f"{idx.iloc[-1]:.0f}", (7, 0), "left"),
                                     (peak, f"{idx[peak]:.0f}, {peak:%b %Y}", (8, 2), "left"),
-                                    (low, f"{idx[low]:.0f}, {low:%b %Y}", (0, -12), "center")):
+                                    (low, f"{idx[low]:.0f}, {low:%b %Y}", (0, -13), "center")):
         ax.plot(when, idx[when], "o", color=BLUE, ms=7, mec="white", mew=2)
         ax.annotate(label, (when, idx[when]), xytext=offset, textcoords="offset points", ha=ha, va="center")
-    fall = 100 * (1 - idx[low] / idx[peak])
-    ax.set_title(f"Like-for-like HDB resale prices fell {fall:.0f}% from their {peak:%Y} peak, then recovered")
+    fall, rise = 100 * (1 - idx[low] / idx[peak]), 100 * (idx.iloc[-1] / idx[low] - 1)
+    ax.set_title(f"Like-for-like HDB resale prices fell {fall:.0f}% from {peak:%Y} to {low:%Y}, "
+                 f"then rose {rise:.0f}%")
     ax.set_ylabel(f"Price index ({idx.index[0]:%b %Y} = 100)")
     ax.grid(axis="x", visible=False)
     ax.margins(x=0.06)
-    ax.set_ylim(bottom=idx.min() - 2)
+    ax.set_ylim(bottom=idx.min() - 0.12 * (idx.max() - idx.min()))
     return _save(fig, "price_index.png")
 
 
 def accuracy(metrics: dict):
     rows = [("Town median per sqm\n(by hand)", "baseline"), ("Hedonic regression", "hedonic"),
-            ("Valuer", "valuer"), ("Valuer, index\nrefreshed monthly", "valuer_fresh_index")]
+            ("Valuer", "valuer")]
     vals = [100 * metrics["out_of_time"][k]["median_ape"] for _, k in rows]
-    fig, ax = plt.subplots(figsize=(7.5, 2.8))
+    fig, ax = plt.subplots(figsize=(7.5, 2.3))
     y = np.arange(len(rows))[::-1]
     ax.barh(y, vals, height=0.42, color=BLUE)
     for yi, v in zip(y, vals):
@@ -69,24 +70,6 @@ def accuracy(metrics: dict):
     ax.grid(axis="y", visible=False)
     ax.set_xlim(0, max(vals) * 1.12)
     return _save(fig, "accuracy.png")
-
-
-def horizon(oot: pd.DataFrame):
-    oot = oot.assign(ahead=(oot["month"].dt.year - oot["cutoff"].dt.year) * 12
-                     + oot["month"].dt.month - oot["cutoff"].dt.month)
-    fig, ax = plt.subplots(figsize=(7.5, 3.2))
-    for col, label, colour in (("valuer", "Index frozen at training cut-off", BLUE),
-                               ("valuer_fresh_index", "Index refreshed monthly", ORANGE)):
-        bias = (100 * (oot[col] / oot["actual"] - 1)).groupby(oot["ahead"]).mean()
-        ax.plot(bias.index, bias.values, color=colour, lw=2, marker="o", ms=7, mec="white", mew=2, label=label)
-    ax.axhline(0, color=MUTED, lw=1.5, ls=(0, (6, 4)))
-    ax.set_title("A market index frozen at the training cut-off drifts within months")
-    ax.set_xlabel("Months after training cut-off")
-    ax.set_ylabel("Average over- or under-estimate")
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:+.1f}%"))
-    ax.legend(loc="lower left")
-    ax.grid(axis="x", visible=False)
-    return _save(fig, "horizon.png")
 
 
 def school_boundary(df: pd.DataFrame):
@@ -110,7 +93,6 @@ def main():
     df = model_frame()
     price_index(df)
     accuracy(json.loads(config.METRICS_FILE.read_text()))
-    horizon(pd.read_parquet(config.REPORTS / "backtest_predictions.parquet"))
     school_boundary(df)
     print("figures written to", FIGURES.relative_to(config.ROOT))
 

@@ -3,99 +3,99 @@
   "hedonic": [
     {
       "spec": "Popular school within 1 km",
-      "n": 167371,
+      "n": 305910,
       "clusters": 9165,
-      "premium_pct": -0.5316447817211634,
-      "ci_low_pct": -0.9774309556844107,
-      "ci_high_pct": -0.08385173887121011,
-      "p_value": 0.020016188640444414
+      "premium_pct": -0.29385887799164845,
+      "ci_low_pct": -0.7092059055185063,
+      "ci_high_pct": 0.12322560319191211,
+      "p_value": 0.1670397221409422
     },
     {
       "spec": "Popular school 1-2 km away",
-      "n": 167371,
+      "n": 305910,
       "clusters": 9165,
-      "premium_pct": 1.650565192643283,
-      "ci_low_pct": 1.1447863508534883,
-      "ci_high_pct": 2.1588732032220115,
-      "p_value": 1.2533065497137525e-10
+      "premium_pct": 1.8774059370952,
+      "ci_low_pct": 1.409038608672808,
+      "ci_high_pct": 2.347936464748601,
+      "p_value": 2.5425793864274916e-15
     },
     {
       "spec": "Each additional school of any kind within 1 km",
-      "n": 167371,
+      "n": 305910,
       "clusters": 9165,
-      "premium_pct": -0.09855629630739493,
-      "ci_low_pct": -0.252669205473377,
-      "ci_high_pct": 0.0557947223757127,
-      "p_value": 0.2106247363392466
+      "premium_pct": -0.15075214609270304,
+      "ci_low_pct": -0.2918093099348984,
+      "ci_high_pct": -0.009495428699968222,
+      "p_value": 0.036469480522139726
     }
   ],
   "boundary": [
     {
       "spec": "Inside 1000 m, +/-200 m window",
-      "n": 27125,
+      "n": 49384,
       "clusters": 38,
-      "premium_pct": -0.028242253511501225,
-      "ci_low_pct": -2.759848545990895,
-      "ci_high_pct": 2.7800985239058607,
-      "p_value": 0.9840564447522503
+      "premium_pct": -0.05901893542459291,
+      "ci_low_pct": -2.563660630979525,
+      "ci_high_pct": 2.5100056183507524,
+      "p_value": 0.9636366737062919
     },
     {
       "spec": "Inside 1000 m, +/-300 m window",
-      "n": 43079,
+      "n": 78313,
       "clusters": 43,
-      "premium_pct": -0.9629655260145142,
-      "ci_low_pct": -3.2277146027346992,
-      "ci_high_pct": 1.354785175700357,
-      "p_value": 0.41230613622400625
+      "premium_pct": -0.8512289221607072,
+      "ci_low_pct": -3.0050175958401204,
+      "ci_high_pct": 1.350384964080109,
+      "p_value": 0.44550859983503055
     },
     {
       "spec": "Inside 1000 m, +/-500 m window",
-      "n": 77713,
+      "n": 142614,
       "clusters": 44,
-      "premium_pct": -1.4624899007089631,
-      "ci_low_pct": -3.5881152376879832,
-      "ci_high_pct": 0.7099998149132647,
-      "p_value": 0.18545828592141456
+      "premium_pct": -1.3111804316891407,
+      "ci_low_pct": -3.2620520682125176,
+      "ci_high_pct": 0.6790335748509735,
+      "p_value": 0.19509133055861616
     }
   ],
   "robustness": [
     {
       "spec": "Inside 1000 m, +/-300 m, top 10% of schools only",
-      "n": 41358,
+      "n": 75668,
       "clusters": 19,
-      "premium_pct": -0.7420736968627106,
-      "ci_low_pct": -2.644300904467267,
-      "ci_high_pct": 1.1973210148835456,
-      "p_value": 0.4505824790751286
+      "premium_pct": -1.0169376991501555,
+      "ci_low_pct": -2.595998737945082,
+      "ci_high_pct": 0.5877222240020075,
+      "p_value": 0.21284376835545882
     }
   ],
   "placebo": [
     {
       "spec": "Fake line at 700 m (popular schools)",
-      "n": 44581,
+      "n": 82167,
       "clusters": 44,
-      "premium_pct": 0.6639538945895529,
-      "ci_low_pct": -0.549439923661843,
-      "ci_high_pct": 1.8921523007390917,
-      "p_value": 0.28482567177335605
+      "premium_pct": 0.525596487369473,
+      "ci_low_pct": -0.5233825372030765,
+      "ci_high_pct": 1.5856369756513722,
+      "p_value": 0.32733379103134363
     },
     {
       "spec": "Fake line at 1,300 m (popular schools)",
-      "n": 20035,
+      "n": 36651,
       "clusters": 30,
-      "premium_pct": -1.4116211956676339,
-      "ci_low_pct": -2.969738032284852,
-      "ci_high_pct": 0.17151595963487143,
-      "p_value": 0.08026390827646471
+      "premium_pct": -1.3635474914670653,
+      "ci_low_pct": -2.8933042283453614,
+      "ci_high_pct": 0.19030805399933293,
+      "p_value": 0.0851439361422079
     },
     {
       "spec": "Real 1 km line, schools that are not popular",
-      "n": 29998,
+      "n": 56003,
       "clusters": 91,
-      "premium_pct": 0.05140882269980551,
-      "ci_low_pct": -1.8175391558006404,
-      "ci_high_pct": 1.9559330794510332,
-      "p_value": 0.9573957003420892
+      "premium_pct": 0.03733951657116652,
+      "ci_low_pct": -1.7988996780906708,
+      "ci_high_pct": 1.9079141144918044,
+      "p_value": 0.9684944509772337
     }
   ]
 }

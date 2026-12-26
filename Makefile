@@ -1,7 +1,10 @@
-.PHONY: install data train figures notebook test app all
+.PHONY: install fetch data train figures notebook test app all
 
 install:
 	pip install -e ".[dev]"
+
+fetch:           ## latest resale register from data.gov.sg (needs internet)
+	python -m hdb_resale.fetch
 
 data:            ## raw CSVs -> data/processed
 	python -m hdb_resale.ingest

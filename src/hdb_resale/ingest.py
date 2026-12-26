@@ -1,10 +1,17 @@
-"""Turn the raw General Assembly extract into three tidy tables.
+"""Turn the raw files into three tidy tables.
+
+Sales before 2017 come from the General Assembly extract (a sample of the
+register, 2012-03 onwards). Sales from 2017 come from the complete data.gov.sg
+register when it has been fetched, otherwise from the extract. Block and
+school locations always come from the extract, which is the only source here
+with coordinates and amenity distances, so they describe 2021.
 
 transactions  one row per resale (what was sold, when, for how much)
 blocks        one row per HDB block (where it is and what is around it)
 schools       one row per primary school (location and 2021 P1 demand)
 """
-import numpy as np
+import json
+
 import pandas as pd
 
 from . import config
@@ -45,6 +52,45 @@ def make_transactions(raw: pd.DataFrame) -> pd.DataFrame:
         "resale_price": raw["resale_price"].astype(float),
     })
     return t.sort_values(["month", "id"]).reset_index(drop=True)
+
+
+DATAGOV_START = pd.Timestamp("2017-01-01")
+DATAGOV_ID_BASE = 10_000_000  # the register has no ids; keep them clear of the extract's
+
+
+def read_datagov() -> pd.DataFrame:
+    d = pd.read_csv(config.DATAGOV_RESALE, dtype={"block": str})
+    storey = d["storey_range"].str.extract(r"(\d+) TO (\d+)").astype(float)
+    t = pd.DataFrame({
+        "id": DATAGOV_ID_BASE + d.index,
+        "month": pd.to_datetime(d["month"], format="%Y-%m"),
+        "town": d["town"],
+        "flat_type": d["flat_type"],
+        "flat_model": d["flat_model"],
+        "block": d["block"],
+        "street_name": d["street_name"],
+        "storey_mid": storey.mean(axis=1),
+        "floor_area_sqm": d["floor_area_sqm"].astype(float),
+        "lease_commence_year": d["lease_commence_date"].astype(int),
+        "resale_price": d["resale_price"].astype(float),
+    })
+    return t[t["month"] >= DATAGOV_START]
+
+
+def combine(extract: pd.DataFrame, register: pd.DataFrame, blocks: pd.DataFrame):
+    """Extract before 2017, register from 2017, keeping only sales in blocks
+    whose location is known. Returns the transactions and a coverage summary."""
+    known = pd.MultiIndex.from_frame(blocks[["block", "street_name"]])
+    located = pd.MultiIndex.from_frame(register[["block", "street_name"]]).isin(known)
+    last_year = register["month"] > register["month"].max() - pd.DateOffset(months=12)
+    coverage = {
+        "register_sales": int(len(register)),
+        "register_sales_located": int(located.sum()),
+        "blocks_without_location": int(register.loc[~located, ["block", "street_name"]].drop_duplicates().shape[0]),
+        "share_located_last_12_months": float(located[last_year].mean()),
+    }
+    both = pd.concat([extract[extract["month"] < DATAGOV_START], register[located]], ignore_index=True)
+    return both.sort_values(["month", "id"]).reset_index(drop=True), coverage
 
 
 def make_blocks(raw: pd.DataFrame) -> pd.DataFrame:
@@ -88,12 +134,20 @@ def build(verbose: bool = True):
     blocks = make_blocks(raw)
     schools = build_schools(make_school_points(raw), load_ballot())
     blocks = pd.concat([blocks, school_features(blocks, schools)], axis=1)
+    coverage = None
+    if config.DATAGOV_RESALE.exists():
+        transactions, coverage = combine(transactions, read_datagov(), blocks)
 
     config.PROCESSED.mkdir(parents=True, exist_ok=True)
     transactions.to_parquet(config.TRANSACTIONS, index=False)
     blocks.to_parquet(config.BLOCKS, index=False)
     schools.to_csv(config.SCHOOLS, index=False)
+    config.REPORTS.mkdir(exist_ok=True)
+    config.COVERAGE_FILE.write_text(json.dumps(coverage, indent=2))
     if verbose:
+        if coverage:
+            print(f"register     {coverage['register_sales_located']:,} of {coverage['register_sales']:,} sales since 2017 "
+                  f"are in a block with a known location ({coverage['share_located_last_12_months']:.0%} of the last 12 months)")
         print(f"transactions {len(transactions):,}  ({transactions['month'].min():%Y-%m} to {transactions['month'].max():%Y-%m})")
         print(f"blocks       {len(blocks):,}  ({int(blocks['mall_dist'].isna().sum())} without a mall distance)")
         print(f"schools      {len(schools):,}  ({int(schools['popular'].sum())} popular, "
