@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hdb-resale"
+version = "2.0.0"
+description = "HDB resale valuation and primary-school premium analysis"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas==3.0.5",
+    "numpy==2.5.3",
+    "pyarrow==26.0.1",
+    "scikit-learn==1.10.0",
+    "lightgbm==4.7.0",
+    "statsmodels==0.15.0",
+    "joblib==1.6.0",
+    "matplotlib==3.11.2",
+    "streamlit==1.69.0",
+    "pydeck==0.9.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.1.1", "jupytext==1.19.8", "nbconvert", "ipykernel"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

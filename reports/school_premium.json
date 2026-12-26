@@ -1,0 +1,101 @@
+{
+  "popular_share": 0.25,
+  "hedonic": [
+    {
+      "spec": "Popular school within 1 km",
+      "n": 167371,
+      "clusters": 9165,
+      "premium_pct": -0.5316447817211634,
+      "ci_low_pct": -0.9774309556844107,
+      "ci_high_pct": -0.08385173887121011,
+      "p_value": 0.020016188640444414
+    },
+    {
+      "spec": "Popular school 1-2 km away",
+      "n": 167371,
+      "clusters": 9165,
+      "premium_pct": 1.650565192643283,
+      "ci_low_pct": 1.1447863508534883,
+      "ci_high_pct": 2.1588732032220115,
+      "p_value": 1.2533065497137525e-10
+    },
+    {
+      "spec": "Each additional school of any kind within 1 km",
+      "n": 167371,
+      "clusters": 9165,
+      "premium_pct": -0.09855629630739493,
+      "ci_low_pct": -0.252669205473377,
+      "ci_high_pct": 0.0557947223757127,
+      "p_value": 0.2106247363392466
+    }
+  ],
+  "boundary": [
+    {
+      "spec": "Inside 1000 m, +/-200 m window",
+      "n": 27125,
+      "clusters": 38,
+      "premium_pct": -0.028242253511501225,
+      "ci_low_pct": -2.759848545990895,
+      "ci_high_pct": 2.7800985239058607,
+      "p_value": 0.9840564447522503
+    },
+    {
+      "spec": "Inside 1000 m, +/-300 m window",
+      "n": 43079,
+      "clusters": 43,
+      "premium_pct": -0.9629655260145142,
+      "ci_low_pct": -3.2277146027346992,
+      "ci_high_pct": 1.354785175700357,
+      "p_value": 0.41230613622400625
+    },
+    {
+      "spec": "Inside 1000 m, +/-500 m window",
+      "n": 77713,
+      "clusters": 44,
+      "premium_pct": -1.4624899007089631,
+      "ci_low_pct": -3.5881152376879832,
+      "ci_high_pct": 0.7099998149132647,
+      "p_value": 0.18545828592141456
+    }
+  ],
+  "robustness": [
+    {
+      "spec": "Inside 1000 m, +/-300 m, top 10% of schools only",
+      "n": 41358,
+      "clusters": 19,
+      "premium_pct": -0.7420736968627106,
+      "ci_low_pct": -2.644300904467267,
+      "ci_high_pct": 1.1973210148835456,
+      "p_value": 0.4505824790751286
+    }
+  ],
+  "placebo": [
+    {
+      "spec": "Fake line at 700 m (popular schools)",
+      "n": 44581,
+      "clusters": 44,
+      "premium_pct": 0.6639538945895529,
+      "ci_low_pct": -0.549439923661843,
+      "ci_high_pct": 1.8921523007390917,
+      "p_value": 0.28482567177335605
+    },
+    {
+      "spec": "Fake line at 1,300 m (popular schools)",
+      "n": 20035,
+      "clusters": 30,
+      "premium_pct": -1.4116211956676339,
+      "ci_low_pct": -2.969738032284852,
+      "ci_high_pct": 0.17151595963487143,
+      "p_value": 0.08026390827646471
+    },
+    {
+      "spec": "Real 1 km line, schools that are not popular",
+      "n": 29998,
+      "clusters": 91,
+      "premium_pct": 0.05140882269980551,
+      "ci_low_pct": -1.8175391558006404,
+      "ci_high_pct": 1.9559330794510332,
+      "p_value": 0.9573957003420892
+    }
+  ]
+}
