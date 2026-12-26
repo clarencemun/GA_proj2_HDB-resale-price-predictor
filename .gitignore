@@ -1,4 +1,6 @@
-
 .DS_Store
-.DS_Store
-kaggle submission/.DS_Store
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
