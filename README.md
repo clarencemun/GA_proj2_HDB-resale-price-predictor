@@ -121,7 +121,7 @@ Dependencies are pinned because the saved model is only guaranteed to load on th
 |---|---|
 | Data ended April 2021 | Live register from data.gov.sg, refreshed with one command |
 | Sale date dropped from the model | Market index by month, applied at valuation time |
-| Ridge regression, typical error about 7.5% | Index × boosted trees, typical error about 3% |
+| Ridge regression, mean error 9.5% on a random split | Index × boosted trees, mean error 4.0% out of time |
 | Scored on a random split only | Scored on the six months after each training cut-off |
 | School "tier" of the single nearest school, fuzzy name matching | Schools within the 1 km and 2 km priority bands, exact matching that fails loudly |
 | School effect assumed | School effect tested, and found to be near zero |
