@@ -1,6 +1,6 @@
 {
   "register_sales": 247694,
-  "register_sales_located": 225560,
-  "blocks_without_location": 680,
-  "share_located_last_12_months": 0.8210941158108319
+  "register_sales_located": 247694,
+  "blocks_without_location": 0,
+  "share_located_last_12_months": 1.0
 }

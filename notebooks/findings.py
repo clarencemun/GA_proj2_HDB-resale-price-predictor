@@ -117,8 +117,8 @@ display(pd.DataFrame(rows).rename(columns={
 #
 # - Popularity is a single 2021 snapshot of total applications, not Phase 2C
 #   balloting by distance band, and it is applied to sales from 2012 to 2026.
-# - Blocks first sold after 2021 have no coordinates here and are left out
-#   (about 18% of recent sales).
+# - The premium analysis uses blocks in the 2021 extract only. The 680 blocks
+#   first sold since then lack some of the controls.
 # - Distances run from the block to the school's map point. MOE measures from
 #   the school boundary, which blurs the line by a few tens of metres and
 #   pulls any true jump towards zero.

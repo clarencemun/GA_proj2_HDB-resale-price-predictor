@@ -9,7 +9,7 @@ The original notebooks, slides and Kaggle submission are kept in [`legacy/`](leg
 
 ## Findings
 
-Based on 305,910 resale transactions from March 2012 to December 2026.
+Based on 328,044 resale transactions from March 2012 to December 2026.
 
 **1. Flats just inside the 1 km line of a popular school do not sell for more.**
 Singapore citizens living within 1 km of an oversubscribed primary school get priority at P1 registration.
@@ -20,18 +20,18 @@ a small one is not.
 
 ![Price against distance to the nearest popular school](reports/figures/school_boundary.png)
 
-**2. A flat can be valued to within about 3% from public information.**
-Scored on the six months after each of four training cut-offs (41,769 sales in 2025 and 2026 that the
+**2. A flat can typically be valued to within 3% from public information.**
+Scored on the six months after each of four training cut-offs (50,712 sales in 2025 and 2026 that the
 model had not seen):
 
 | Method | Typical error | Mean abs. error | Within 10% of sale price |
 |---|---|---|---|
-| Town median per sqm, by hand | 7.6% | $73,484 | 61% |
-| Hedonic regression | 5.3% | $42,364 | 78% |
-| **Valuer** (this project) | **3.1%** | **$25,536** | **94%** |
+| Town median per sqm, by hand | 8.9% | $86,250 | 54% |
+| Hedonic regression | 5.3% | $43,948 | 78% |
+| **Valuer** (this project) | **3.0%** | **$25,687** | **94%** |
 
-The 80% range shown in the app covered 77% of sales in the test period it was not calibrated on.
-On a random split, the original project's yardstick, the Valuer's RMSE is $26,768. The original scored
+The 80% range shown in the app covered 76% of sales in the test period it was not calibrated on.
+On a random split, the original project's yardstick, the Valuer's RMSE is $27,007. The original scored
 about $53,000 on 2012 to 2021 data, when prices were roughly a third lower.
 
 **3. The market level matters more than any single feature.**
@@ -44,11 +44,10 @@ Full tables and method notes are in [`notebooks/findings.ipynb`](notebooks/findi
 
 ## Limits
 
-- **Blocks first sold after 2021 are missing.** Coordinates and amenity distances come from a 2021
-  extract, so 680 newer blocks (18% of sales in the last 12 months) are excluded from training and
-  cannot be valued in the app. `make geocode` adds them, and needs a OneMap account token
-  (`ONEMAP_TOKEN`); it has not been run yet. Blocks added this way have coordinates, MRT and school
-  distances, but no mall, hawker or building attributes.
+- **Blocks first sold after 2021 are only partly described.** The 680 newer blocks (18% of recent
+  sales) are placed using HDB's building outlines, so they have coordinates, building attributes, MRT
+  and school distances, but no mall, hawker or bus-stop distances. Their typical out-of-time error is
+  2.6%, against 3.1% for older blocks. The school premium analysis uses the older blocks only.
 - Block surroundings (MRT, malls, hawker centres) are as of 2021. Stations opened since are not reflected.
 - School popularity is one 2021 snapshot of total applications per vacancy. It is not Phase 2C balloting
   by distance band, and it is applied to sales from 2012 to 2026.
@@ -67,11 +66,12 @@ Full tables and method notes are in [`notebooks/findings.ipynb`](notebooks/findi
 ## How it works
 
 ```
-data/raw/            General Assembly extract (2012-03 to 2021-04, with coordinates), the data.gov.sg
-                     resale register (2017-01 onwards) and the 2021 P1 ballot figures
+data/raw/            General Assembly extract (2012-03 to 2021-04, with coordinates and amenities),
+                     data.gov.sg resale register (2017-01 onwards), HDB building centroids and
+                     property information, and the 2021 P1 ballot figures
 src/hdb_resale/
-  fetch.py           downloads the current resale register from data.gov.sg
-  geocode.py         OneMap coordinates for blocks newer than the 2021 extract
+  fetch.py           downloads the resale register, building outlines and property information
+  locate.py          places blocks newer than the 2021 extract, using HDB street codes
   ingest.py          raw files -> transactions, blocks, schools
   schools.py         exact school-name matching; schools within 1 km and 2 km of each block
   features.py        joins block attributes; remaining lease at the date of sale
@@ -96,11 +96,7 @@ pip install -e ".[dev]"
 ```
 
 ```bash
-make fetch      # optional: pull the latest resale register from data.gov.sg
-```
-
-```bash
-make geocode    # optional: locate blocks first sold after 2021 (set ONEMAP_TOKEN first)
+make fetch      # optional: pull the latest HDB open data from data.gov.sg
 ```
 
 ```bash
@@ -126,9 +122,9 @@ Dependencies are pinned because the saved model is only guaranteed to load on th
 
 | Original | Now |
 |---|---|
-| Data ended April 2021 | Live register from data.gov.sg, refreshed with one command |
+| Data ended April 2021 | Live register from data.gov.sg, refreshed with one command, including blocks built since |
 | Sale date dropped from the model | Market index by month, applied at valuation time |
-| Ridge regression, mean error 9.5% on a random split | Index × boosted trees, mean error 4.0% out of time |
+| Ridge regression, mean error 9.5% on a random split | Index × boosted trees, mean error 3.9% out of time |
 | Scored on a random split only | Scored on the six months after each training cut-off |
 | School "tier" of the single nearest school, fuzzy name matching | Schools within the 1 km and 2 km priority bands, exact matching that fails loudly |
 | School effect assumed | School effect tested, and found to be near zero |
@@ -138,6 +134,6 @@ Dependencies are pinned because the saved model is only guaranteed to load on th
 
 ## Credits
 
-Original project by the General Assembly DSI project team. Transaction data: HDB resale register from
+Original project by the General Assembly DSI project team. Transaction and building data: HDB, via
 data.gov.sg (Singapore Open Data Licence), and the General Assembly extract for earlier years and
 locations. P1 registration figures: Ministry of Education, 2021 exercise.

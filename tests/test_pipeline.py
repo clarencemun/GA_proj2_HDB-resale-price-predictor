@@ -2,9 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from hdb_resale import backtest, config
+from hdb_resale import backtest, config, locate
 from hdb_resale.features import add_features, remaining_lease
-from hdb_resale.geocode import expand_street, pick
 from hdb_resale.geo import distance_matrix_m, haversine_m
 from hdb_resale.model import HedonicIndex, Valuer, metrics
 from hdb_resale.schools import build_schools, normalise_name, school_features
@@ -100,13 +99,26 @@ def test_valuation_scales_with_the_market_index(sample):
     assert metrics(rows["resale_price"], valuer.predict(rows))["mape"] < 0.15
 
 
-def test_street_abbreviations_expand_for_onemap():
-    assert expand_street("BT BATOK ST 25") == "BUKIT BATOK STREET 25"
-    assert expand_street("ST. GEORGE'S RD") == "SAINT GEORGE'S ROAD"
-    assert expand_street("UPP BOON KENG RD") == "UPPER BOON KENG ROAD"
+def _toy_buildings():
+    return pd.DataFrame({
+        "block": ["1", "2", "3", "10", "11", "12", "50"],
+        "street_code": ["OLD01", "OLD01", "OLD01", "NEW01", "NEW01", "NEW01", "OTH01"],
+        "postal_code": ["000001", "000002", "000003", "000010", "000011", "000012", "000050"],
+        "lat": [1.30, 1.301, 1.302, 1.40, 1.401, 1.402, 1.35], "lon": [103.8] * 7,
+    })
 
 
-def test_geocoder_only_accepts_the_requested_block():
-    results = [{"BLK_NO": "12", "LATITUDE": "1.30"}, {"BLK_NO": "12A", "LATITUDE": "1.31"}]
-    assert pick(results, "12a")["LATITUDE"] == "1.31"
-    assert pick(results, "99") is None
+def test_new_blocks_are_placed_through_street_codes():
+    known = pd.DataFrame({"block": ["1", "2"], "street_name": ["OLD RD", "OLD RD"], "postal": ["1", "2"]})
+    info = pd.DataFrame({"block": ["1", "2", "3", "10", "11", "12"], "street_name": ["OLD RD"] * 3 + ["NEW DR"] * 3})
+    new = pd.DataFrame({"block": ["3", "11", "99"], "street_name": ["OLD RD", "NEW DR", "NEW DR"]})
+    out = locate.locate(new, known, _toy_buildings(), info).set_index("block")
+    assert out.loc["3", "lat"] == 1.302          # known street: code learned from postal codes
+    assert out.loc["11", "lat"] == 1.401         # new street: code matched on its set of block numbers
+    assert "99" not in out.index                 # no outline for this block, so it is left out
+
+
+def test_a_new_street_is_not_matched_on_partial_overlap():
+    street_blocks = pd.Series({"NEW DR": {"10", "11", "12", "13", "14"}})
+    code_blocks = pd.Series({"NEW01": {"10", "11", "12"}, "OTH01": {"50"}})
+    assert locate.match_new_streets(["NEW DR"], street_blocks, code_blocks) == {}

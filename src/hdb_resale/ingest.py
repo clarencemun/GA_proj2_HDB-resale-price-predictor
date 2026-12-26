@@ -14,7 +14,7 @@ import json
 
 import pandas as pd
 
-from . import config
+from . import config, locate
 from .geo import distance_matrix_m, haversine_m
 from .schools import build_schools, load_ballot, school_features
 
@@ -121,16 +121,35 @@ def make_blocks(raw: pd.DataFrame) -> pd.DataFrame:
     return b.reset_index().assign(source="extract")
 
 
-def make_new_blocks(raw: pd.DataFrame, register: pd.DataFrame, geocoded: pd.DataFrame) -> pd.DataFrame:
-    """Blocks located by OneMap. Mall, hawker, bus-stop and building attributes
-    are unknown and left missing; the model treats missing values natively."""
-    g = geocoded.dropna(subset=["lat", "lon"]).astype({"lat": float, "lon": float})
-    sales = register.merge(g[["block", "street_name"]], on=["block", "street_name"])
-    per_block = sales.groupby(["block", "street_name"]).agg(
-        town=("town", "first"), lease_commence_year=("lease_commence_year", "min"),
-        # Highest storey sold so far: a lower bound on the block's height.
-        max_floor_lvl=("storey_mid", lambda s: s.max() + 1)).reset_index()
-    b = g.merge(per_block, on=["block", "street_name"])
+def read_buildings() -> pd.DataFrame:
+    return pd.read_csv(config.DATAGOV_BUILDINGS, dtype={"block": str, "postal_code": str})
+
+
+def read_property_info() -> pd.DataFrame:
+    p = pd.read_csv(config.DATAGOV_PROPERTY, dtype={"blk_no": str})
+    return p.rename(columns={"blk_no": "block", "street": "street_name"})
+
+
+def make_new_blocks(raw: pd.DataFrame, register: pd.DataFrame, known: pd.DataFrame,
+                    buildings: pd.DataFrame, property_info: pd.DataFrame) -> pd.DataFrame:
+    """Blocks in the register that the extract does not cover."""
+    in_register = register[["block", "street_name"]].drop_duplicates()
+    is_known = pd.MultiIndex.from_frame(in_register).isin(pd.MultiIndex.from_frame(known[["block", "street_name"]]))
+    b = locate.locate(in_register[~is_known], known, buildings, property_info)
+
+    sales = register.merge(b[["block", "street_name"]], on=["block", "street_name"])
+    b = b.merge(sales.groupby(["block", "street_name"]).agg(
+        town=("town", "first"), lease_commence_year=("lease_commence_year", "min")).reset_index(),
+        on=["block", "street_name"])
+
+    info = property_info.drop_duplicates(["block", "street_name"])
+    rental = info[["1room_rental", "2room_rental", "3room_rental", "other_room_rental"]].sum(axis=1)
+    info = info.assign(has_rental_units=(rental > 0).astype(int))
+    for c in YES_NO:
+        info[c] = (info[c] == "Y").astype(int)
+    b = b.merge(info[["block", "street_name", "max_floor_lvl", "year_completed", "total_dwelling_units",
+                      "has_rental_units", *YES_NO]], on=["block", "street_name"], how="left")
+
     stations = raw.groupby("mrt_name")[["mrt_latitude", "mrt_longitude", "mrt_interchange", "bus_interchange"]].first()
     d = distance_matrix_m(b["lat"], b["lon"], stations["mrt_latitude"], stations["mrt_longitude"])
     nearest = stations.iloc[d.argmin(axis=1)]
@@ -139,7 +158,7 @@ def make_new_blocks(raw: pd.DataFrame, register: pd.DataFrame, geocoded: pd.Data
     b["mrt_interchange"] = nearest["mrt_interchange"].to_numpy()
     b["bus_interchange"] = nearest["bus_interchange"].to_numpy()
     b["cbd_dist_km"] = haversine_m(b["lat"], b["lon"], *config.CBD) / 1000
-    return b.assign(source="onemap")
+    return b.assign(source="datagov")
 
 
 def make_school_points(raw: pd.DataFrame) -> pd.DataFrame:
@@ -154,9 +173,9 @@ def build(verbose: bool = True):
     transactions = make_transactions(raw)
     blocks = make_blocks(raw)
     register = read_datagov() if config.DATAGOV_RESALE.exists() else None
-    if register is not None and config.ONEMAP_BLOCKS.exists():
-        geocoded = pd.read_csv(config.ONEMAP_BLOCKS, dtype={"block": str, "postal": str})
-        blocks = pd.concat([blocks, make_new_blocks(raw, register, geocoded)], ignore_index=True)
+    if register is not None and config.DATAGOV_BUILDINGS.exists() and config.DATAGOV_PROPERTY.exists():
+        new = make_new_blocks(raw, register, blocks, read_buildings(), read_property_info())
+        blocks = pd.concat([blocks, new], ignore_index=True)
     schools = build_schools(make_school_points(raw), load_ballot())
     blocks = pd.concat([blocks, school_features(blocks, schools)], axis=1)
     coverage = None
@@ -174,7 +193,7 @@ def build(verbose: bool = True):
             print(f"register     {coverage['register_sales_located']:,} of {coverage['register_sales']:,} sales since 2017 "
                   f"are in a block with a known location ({coverage['share_located_last_12_months']:.0%} of the last 12 months)")
         print(f"transactions {len(transactions):,}  ({transactions['month'].min():%Y-%m} to {transactions['month'].max():%Y-%m})")
-        print(f"blocks       {len(blocks):,}  ({int((blocks['source'] == 'onemap').sum())} located by OneMap)")
+        print(f"blocks       {len(blocks):,}  ({int((blocks['source'] == 'datagov').sum())} added from HDB open data)")
         print(f"schools      {len(schools):,}  ({int(schools['popular'].sum())} popular, "
               f"ratio >= {schools.attrs['popular_threshold']:.2f}; {int(schools['ratio'].isna().sum())} without ballot data)")
     return transactions, blocks, schools

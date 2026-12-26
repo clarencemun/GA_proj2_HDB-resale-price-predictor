@@ -1,13 +1,10 @@
-.PHONY: install fetch geocode data train figures notebook test app all
+.PHONY: install fetch data train figures notebook test app all
 
 install:
 	pip install -e ".[dev]"
 
-fetch:           ## latest resale register from data.gov.sg (needs internet)
+fetch:           ## latest HDB open data from data.gov.sg (needs internet)
 	python -m hdb_resale.fetch
-
-geocode:         ## coordinates for blocks newer than the 2021 extract (needs a OneMap token)
-	python -m hdb_resale.geocode
 
 data:            ## raw CSVs -> data/processed
 	python -m hdb_resale.ingest

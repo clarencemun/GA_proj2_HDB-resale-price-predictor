@@ -35,8 +35,8 @@ CUTOFF_M = 1000
 
 
 def _prep(df: pd.DataFrame) -> pd.DataFrame:
-    # Blocks added from OneMap lack some controls, so the premium analysis
-    # uses only blocks with the full set of attributes.
+    # Blocks newer than the 2021 extract lack some controls, so the premium
+    # analysis uses only blocks with the full set of attributes.
     d = df.dropna(subset=["hawker_dist", "max_floor_lvl", "mrt_dist"]).copy()
     if "source" in d:
         d = d[d["source"] == "extract"]
