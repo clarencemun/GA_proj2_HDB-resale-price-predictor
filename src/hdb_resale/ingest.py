@@ -15,7 +15,7 @@ import json
 import pandas as pd
 
 from . import config
-from .geo import haversine_m
+from .geo import distance_matrix_m, haversine_m
 from .schools import build_schools, load_ballot, school_features
 
 YES_NO = ["commercial", "market_hawker", "multistorey_carpark"]
@@ -118,7 +118,28 @@ def make_blocks(raw: pd.DataFrame) -> pd.DataFrame:
     rental = raw[["1room_rental", "2room_rental", "3room_rental", "other_room_rental"]].sum(axis=1)
     b["has_rental_units"] = (rental.groupby([raw["block"], raw["street_name"]]).max() > 0).astype(int)
     b["cbd_dist_km"] = haversine_m(b["lat"], b["lon"], *config.CBD) / 1000
-    return b.reset_index()
+    return b.reset_index().assign(source="extract")
+
+
+def make_new_blocks(raw: pd.DataFrame, register: pd.DataFrame, geocoded: pd.DataFrame) -> pd.DataFrame:
+    """Blocks located by OneMap. Mall, hawker, bus-stop and building attributes
+    are unknown and left missing; the model treats missing values natively."""
+    g = geocoded.dropna(subset=["lat", "lon"]).astype({"lat": float, "lon": float})
+    sales = register.merge(g[["block", "street_name"]], on=["block", "street_name"])
+    per_block = sales.groupby(["block", "street_name"]).agg(
+        town=("town", "first"), lease_commence_year=("lease_commence_year", "min"),
+        # Highest storey sold so far: a lower bound on the block's height.
+        max_floor_lvl=("storey_mid", lambda s: s.max() + 1)).reset_index()
+    b = g.merge(per_block, on=["block", "street_name"])
+    stations = raw.groupby("mrt_name")[["mrt_latitude", "mrt_longitude", "mrt_interchange", "bus_interchange"]].first()
+    d = distance_matrix_m(b["lat"], b["lon"], stations["mrt_latitude"], stations["mrt_longitude"])
+    nearest = stations.iloc[d.argmin(axis=1)]
+    b["mrt_dist"] = d.min(axis=1)
+    b["mrt_name"] = nearest.index.to_numpy()
+    b["mrt_interchange"] = nearest["mrt_interchange"].to_numpy()
+    b["bus_interchange"] = nearest["bus_interchange"].to_numpy()
+    b["cbd_dist_km"] = haversine_m(b["lat"], b["lon"], *config.CBD) / 1000
+    return b.assign(source="onemap")
 
 
 def make_school_points(raw: pd.DataFrame) -> pd.DataFrame:
@@ -132,11 +153,15 @@ def build(verbose: bool = True):
     raw = read_raw()
     transactions = make_transactions(raw)
     blocks = make_blocks(raw)
+    register = read_datagov() if config.DATAGOV_RESALE.exists() else None
+    if register is not None and config.ONEMAP_BLOCKS.exists():
+        geocoded = pd.read_csv(config.ONEMAP_BLOCKS, dtype={"block": str, "postal": str})
+        blocks = pd.concat([blocks, make_new_blocks(raw, register, geocoded)], ignore_index=True)
     schools = build_schools(make_school_points(raw), load_ballot())
     blocks = pd.concat([blocks, school_features(blocks, schools)], axis=1)
     coverage = None
-    if config.DATAGOV_RESALE.exists():
-        transactions, coverage = combine(transactions, read_datagov(), blocks)
+    if register is not None:
+        transactions, coverage = combine(transactions, register, blocks)
 
     config.PROCESSED.mkdir(parents=True, exist_ok=True)
     transactions.to_parquet(config.TRANSACTIONS, index=False)
@@ -149,7 +174,7 @@ def build(verbose: bool = True):
             print(f"register     {coverage['register_sales_located']:,} of {coverage['register_sales']:,} sales since 2017 "
                   f"are in a block with a known location ({coverage['share_located_last_12_months']:.0%} of the last 12 months)")
         print(f"transactions {len(transactions):,}  ({transactions['month'].min():%Y-%m} to {transactions['month'].max():%Y-%m})")
-        print(f"blocks       {len(blocks):,}  ({int(blocks['mall_dist'].isna().sum())} without a mall distance)")
+        print(f"blocks       {len(blocks):,}  ({int((blocks['source'] == 'onemap').sum())} located by OneMap)")
         print(f"schools      {len(schools):,}  ({int(schools['popular'].sum())} popular, "
               f"ratio >= {schools.attrs['popular_threshold']:.2f}; {int(schools['ratio'].isna().sum())} without ballot data)")
     return transactions, blocks, schools

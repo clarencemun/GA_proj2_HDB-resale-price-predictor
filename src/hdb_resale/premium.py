@@ -35,7 +35,11 @@ CUTOFF_M = 1000
 
 
 def _prep(df: pd.DataFrame) -> pd.DataFrame:
-    d = df.copy()
+    # Blocks added from OneMap lack some controls, so the premium analysis
+    # uses only blocks with the full set of attributes.
+    d = df.dropna(subset=["hawker_dist", "max_floor_lvl", "mrt_dist"]).copy()
+    if "source" in d:
+        d = d[d["source"] == "extract"]
     d["month_key"] = d["month"].dt.strftime("%Y-%m")
     d["log_price"] = np.log(d["resale_price"])
     d["block_id"] = (d["block"] + " " + d["street_name"]).astype("category").cat.codes

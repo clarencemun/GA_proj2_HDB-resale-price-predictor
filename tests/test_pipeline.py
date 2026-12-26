@@ -4,6 +4,7 @@ import pytest
 
 from hdb_resale import backtest, config
 from hdb_resale.features import add_features, remaining_lease
+from hdb_resale.geocode import expand_street, pick
 from hdb_resale.geo import distance_matrix_m, haversine_m
 from hdb_resale.model import HedonicIndex, Valuer, metrics
 from hdb_resale.schools import build_schools, normalise_name, school_features
@@ -75,7 +76,10 @@ def sample():
 
 @needs_data
 def test_every_transaction_has_a_block_and_valid_features(sample):
-    assert sample[[c for c in config.FEATURES if c != "mall_dist"]].notna().all().all()
+    full = sample[sample["source"] == "extract"]
+    assert full[[c for c in config.FEATURES if c != "mall_dist"]].notna().all().all()
+    always = ["lat", "lon", "cbd_dist_km", "mrt_dist", "max_floor_lvl", "remaining_lease", *config.SCHOOL_FEATURES]
+    assert sample[always].notna().all().all()
     assert sample["remaining_lease"].between(30, 99).all()
 
 
@@ -94,3 +98,15 @@ def test_valuation_scales_with_the_market_index(sample):
     base = valuer.predict(rows, index_level=np.full(len(rows), 100.0))
     assert valuer.predict(rows, index_level=np.full(len(rows), 110.0)) == pytest.approx(base * 1.1)
     assert metrics(rows["resale_price"], valuer.predict(rows))["mape"] < 0.15
+
+
+def test_street_abbreviations_expand_for_onemap():
+    assert expand_street("BT BATOK ST 25") == "BUKIT BATOK STREET 25"
+    assert expand_street("ST. GEORGE'S RD") == "SAINT GEORGE'S ROAD"
+    assert expand_street("UPP BOON KENG RD") == "UPPER BOON KENG ROAD"
+
+
+def test_geocoder_only_accepts_the_requested_block():
+    results = [{"BLK_NO": "12", "LATITUDE": "1.30"}, {"BLK_NO": "12A", "LATITUDE": "1.31"}]
+    assert pick(results, "12a")["LATITUDE"] == "1.31"
+    assert pick(results, "99") is None

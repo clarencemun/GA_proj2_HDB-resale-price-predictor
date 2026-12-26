@@ -46,7 +46,9 @@ Full tables and method notes are in [`notebooks/findings.ipynb`](notebooks/findi
 
 - **Blocks first sold after 2021 are missing.** Coordinates and amenity distances come from a 2021
   extract, so 680 newer blocks (18% of sales in the last 12 months) are excluded from training and
-  cannot be valued in the app. Geocoding them needs a OneMap account token.
+  cannot be valued in the app. `make geocode` adds them, and needs a OneMap account token
+  (`ONEMAP_TOKEN`); it has not been run yet. Blocks added this way have coordinates, MRT and school
+  distances, but no mall, hawker or building attributes.
 - Block surroundings (MRT, malls, hawker centres) are as of 2021. Stations opened since are not reflected.
 - School popularity is one 2021 snapshot of total applications per vacancy. It is not Phase 2C balloting
   by distance band, and it is applied to sales from 2012 to 2026.
@@ -69,6 +71,7 @@ data/raw/            General Assembly extract (2012-03 to 2021-04, with coordina
                      resale register (2017-01 onwards) and the 2021 P1 ballot figures
 src/hdb_resale/
   fetch.py           downloads the current resale register from data.gov.sg
+  geocode.py         OneMap coordinates for blocks newer than the 2021 extract
   ingest.py          raw files -> transactions, blocks, schools
   schools.py         exact school-name matching; schools within 1 km and 2 km of each block
   features.py        joins block attributes; remaining lease at the date of sale
@@ -94,6 +97,10 @@ pip install -e ".[dev]"
 
 ```bash
 make fetch      # optional: pull the latest resale register from data.gov.sg
+```
+
+```bash
+make geocode    # optional: locate blocks first sold after 2021 (set ONEMAP_TOKEN first)
 ```
 
 ```bash
